@@ -1,4 +1,4 @@
-from utils import *
+from packages import *
 
 class Sudoku:
     def __init__(self,
@@ -55,6 +55,12 @@ class Sudoku:
         return True
 
     def generate_batch(self, base: int = 2,  exponent: int = 16) -> np.ndarray:
+        '''
+        batch - result numpy 
+                NDArray [batch size = base**exponent, 
+                        sudoku state [0 = unsolved 1 = solved], grid_size, grid_size]
+        '''
+
         # Note that number of generated via backtracking algorithm, shuffeled, and reused for creating sudoku to solve is set arbitrarily
         # Example  - 2^16 ->
         # Step 1 - generete 2^8 sudokus
@@ -80,13 +86,14 @@ class Sudoku:
 
         # Step 3 - remove random amount of digitn from solved sudoku, resuse same solved sudoku few times
         batch_idx: int = 0
-        batch = np.zeros([base**exponent, self.grid_size, self.grid_size], dtype=np.int8)
+        batch = np.zeros([base**exponent, 2, self.grid_size, self.grid_size], dtype=np.int8)
         for sudoku in generated:
             # use each few times for removing random cells
             for _ in range(base**(exponent//(base**2))):
                 self.grid = sudoku.copy()
+                batch[batch_idx, 1, :] = self.grid.copy() #solved sudoku
                 self.remove_numbers(random=True)
-                batch[batch_idx, :] = self.grid.copy()
+                batch[batch_idx, 0, :] = self.grid.copy()
                 batch_idx += 1
 
         return batch

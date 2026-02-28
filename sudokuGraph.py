@@ -1,12 +1,8 @@
-from utils import *
+from packages import *
 from sudoku import Sudoku
 
 
-# TODO
-# Batch with translate to graph
-# data set with solved sudoku and maybe functionality to generate data from data set?
-
-class SudokuGNN(Sudoku):
+class SudokuGraph(Sudoku):
     def __init__(self,
                  grid_size: int = 9,
                  distinct_values: np.int8 = np.int8(9),
@@ -27,7 +23,7 @@ class SudokuGNN(Sudoku):
         for i in range(self.grid_size):
             for j in range(self.grid_size):
                 value = self.grid[i, j]
-                node_id = f"({i},{j})"
+                node_id = (i, j)
                 self.graph.add_node(node_id, value=value)
 
         # Add edges and edge features (row/column/box)
@@ -40,8 +36,8 @@ class SudokuGNN(Sudoku):
                     start_col = cell_col + \
                         1 if (cell_row == next_cell_row) else 0
                     for next_cell_col in range(start_col, self.grid_size):
-                        node1 = f"({cell_row},{cell_col})"
-                        node2 = f"({next_cell_row},{next_cell_col})"
+                        node1 = (cell_row, cell_col)
+                        node2 = (next_cell_row, next_cell_col)
 
                         is_same_row = (cell_row == next_cell_row)
                         is_same_col = (cell_col == next_cell_col)
@@ -58,11 +54,25 @@ class SudokuGNN(Sudoku):
                         }
                         self.graph.add_edge(node1, node2, **edge_attrs)
 
+    def generate_pyg_data_batch(self, base: int = 2, exponent: int = 16) -> list[pygData]:
+        batch = super().generate_batch(base, exponent)
+
+        result: list[pygData] = list()
+        for line in batch:
+            self.grid = line[0, :]
+            self.translate_to_graph()
+            pyg_graph: pygData = from_networkx(
+                self.graph, group_node_attrs='all', group_edge_attrs='all')
+            pyg_graph.y = torch.tensor(line[1, :].flatten(), dtype=torch.long)
+            result.append(pyg_graph.__copy__())
+        return result
+
     def draw_graph(
         self,
         figsize: tuple = (10, 10),
         node_size: int = 600,
-        with_labels: bool = True
+        with_labels: bool = True,
+        show_legend: bool = False
     ):
 
         plt.figure(figsize=figsize)
@@ -71,7 +81,7 @@ class SudokuGNN(Sudoku):
         pos = {}
         for i in range(self.grid_size):
             for j in range(self.grid_size):
-                node_id = f"({i},{j})"
+                node_id = (i, j)
                 pos[node_id] = (j, i)
 
         # Node colors
@@ -121,12 +131,12 @@ class SudokuGNN(Sudoku):
         plt.axis('off')
 
         # legend
-        from matplotlib.lines import Line2D
-        legend_elements = [
-            Line2D([0], [0], color='red',   lw=2, label='Row'),
-            Line2D([0], [0], color='blue',  lw=2, label='Column'),
-            Line2D([0], [0], color='green', lw=2, label='Box')
-        ]
-        plt.legend(handles=legend_elements, loc='upper right')
+        if show_legend == True:
+            legend_elements = [
+                Line2D([0], [0], color='red',   lw=2, label='Row'),
+                Line2D([0], [0], color='blue',  lw=2, label='Column'),
+                Line2D([0], [0], color='green', lw=2, label='Box')
+            ]
+            plt.legend(handles=legend_elements, loc='upper right')
 
         plt.show()
