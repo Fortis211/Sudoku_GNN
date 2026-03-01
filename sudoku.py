@@ -18,9 +18,6 @@ class Sudoku:
         if set_seed == True:
             np.random.seed(seed)
 
-    def set_grid(self, grid: np.ndarray) -> None:
-        self.grid = grid
-
     def generate(self, empty_count: int = 0) -> bool:
         row: np.ndarray = np.array([i for i in range(1, self.number_range)])
         col: np.ndarray = np.array([i for i in range(1, self.number_range)])
@@ -201,7 +198,7 @@ class Sudoku:
         return True
 
     def is_valid(self) -> bool:
-        ##todo - check on whole rows,cols and boxes and not repating for each value
+        # For single sudoku check this is enough, but not effective approach in general
         for row in range(self.grid_size):
             for col in range(self.grid_size):
                 if self.is_valid_placement(row=row, col=col, number=self.grid[row, col]) == False:

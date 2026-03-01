@@ -57,15 +57,63 @@ class SudokuGraph(Sudoku):
     def generate_pyg_data_batch(self, base: int = 2, exponent: int = 16) -> list[pygData]:
         batch = super().generate_batch(base, exponent)
 
+        # Use first sudoku and translate it to netowrkx graph 
+        # and then create pytorch geometric Dataset object from it
+        self.grid = batch[0,0, :]
+        self.translate_to_graph()
+        pyg_graph: pygData = from_networkx(
+                self.graph, group_node_attrs='all', group_edge_attrs='all')
+
         result: list[pygData] = list()
         for line in batch:
-            self.grid = line[0, :]
-            self.translate_to_graph()
-            pyg_graph: pygData = from_networkx(
-                self.graph, group_node_attrs='all', group_edge_attrs='all')
+
+            # self.grid = line[0, :]
+            # self.translate_to_graph()
+            # pyg_graph: pygData = from_networkx(
+            #     self.graph, group_node_attrs='all', group_edge_attrs='all')
+
+            # Only set node values [Cells, 1] and target values/solved sudoku [Cells]
+            # Edge indices and edge attributes (col/row/box) are the same for each sudoku,
+            # no need to recreate them each time
+            pyg_graph.x = torch.tensor(line[0, :].flatten()[:, np.newaxis], dtype=torch.long)
             pyg_graph.y = torch.tensor(line[1, :].flatten(), dtype=torch.long)
             result.append(pyg_graph.__copy__())
         return result
+    
+    def generate_parallel_batch(
+        self, 
+        base: int = 2, 
+        exponent: int = 16, 
+        num_workers_exponent: int = 3
+    ) -> List[pygData]:
+        """
+        Generates data in parallel by splitting the exponent.
+        Total samples: base^exponent
+        Total workers: base^num_workers_exponent
+        Samples per worker: base^(exponent - num_workers_exponent)
+        """
+        
+        num_workers = base ** num_workers_exponent
+        worker_exponent = exponent - num_workers_exponent
+        
+        if worker_exponent < 0:
+            raise ValueError("num_workers_exponent cannot be greater than total exponent.")
+
+        results: List[pygData] = []
+        
+        # ProcessPoolExecutor manages the individual processes
+        with ProcessPoolExecutor(max_workers=num_workers) as executor:
+            # Dispatch tasks
+            futures = [
+                executor.submit(_worker_task, self.__class__, base, worker_exponent) 
+                for _ in range(num_workers)
+            ]
+            
+            # Collect and merge results
+            for future in futures:
+                results.extend(future.result())
+                
+        return results
 
     def draw_graph(
         self,
@@ -140,3 +188,12 @@ class SudokuGraph(Sudoku):
             plt.legend(handles=legend_elements, loc='upper right')
 
         plt.show()
+
+def _worker_task(cls_type: Type, base: int, worker_exponent: int) -> List[pygData]:
+    """
+    Independent worker task. 
+    Instantiates a new SudokuGraph object to ensure thread/process safety.
+    """
+    instance = cls_type()
+    # Each worker generates base^(exponent - num_workers_exponent)
+    return instance.generate_pyg_data_batch(base, worker_exponent)
