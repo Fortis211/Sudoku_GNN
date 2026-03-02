@@ -1,6 +1,14 @@
-from packages import *
-from sudoku import Sudoku
+from concurrent.futures import ProcessPoolExecutor
+from typing import List, Type
+import numpy as np
+import networkx as nx
+import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
+import torch
+from torch_geometric.data import Data as pygData # type: ignore
+from torch_geometric.utils import from_networkx # type: ignore
 
+from .sudoku import Sudoku
 
 class SudokuGraph(Sudoku):
     def __init__(self,
@@ -91,6 +99,8 @@ class SudokuGraph(Sudoku):
         Total samples: base^exponent
         Total workers: base^num_workers_exponent
         Samples per worker: base^(exponent - num_workers_exponent)
+
+        Work only for default class constructor attributes
         """
         
         num_workers = base ** num_workers_exponent
@@ -104,6 +114,8 @@ class SudokuGraph(Sudoku):
         # ProcessPoolExecutor manages the individual processes
         with ProcessPoolExecutor(max_workers=num_workers) as executor:
             # Dispatch tasks
+
+            # We are initializing class with default attributes here 
             futures = [
                 executor.submit(_worker_task, self.__class__, base, worker_exponent) 
                 for _ in range(num_workers)
