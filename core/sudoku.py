@@ -98,6 +98,7 @@ class Sudoku:
 
     def shuffle(self, max_repeat: int = 1) -> None:
         # We could also swap whole box columns/rows but this should be enough already
+        # or we could swap all numbers with each other, example - switch all 1 with 5
         repeat_swap_count = np.random.randint(1, max_repeat+1)
         for _ in range(repeat_swap_count):
             # Swap two random rows within the same box group
