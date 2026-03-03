@@ -144,3 +144,6 @@ def load_model(path: str):
     model = torch.load(path)
     model.eval() 
     return model
+
+##TODO 
+#Iterative approach function
