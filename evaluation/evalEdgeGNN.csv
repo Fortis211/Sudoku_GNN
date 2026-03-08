@@ -1,5 +1,0 @@
-,Model,Difficulty,Accuracy [%],Perfectly Solved [%]
-0,EdgeUpdateSudokuGNN,Random,84.97500036940717,42.578125
-1,EdgeUpdateSudokuGNN,Easy,99.82432625756172,88.5498046875
-2,EdgeUpdateSudokuGNN,Medium,86.28352784741973,24.12109375
-3,EdgeUpdateSudokuGNN,Hard,45.175293259990724,0.0
