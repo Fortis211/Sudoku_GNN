@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+from typing import Literal
 
 class Sudoku:
     def __init__(self,
@@ -8,8 +9,10 @@ class Sudoku:
                  box_size: int = 3,
                  set_seed: bool = False,
                  max_iter: int = 1000,
+                 sudoku_difficulty: Literal['random','easy','medium','hard'] = 'random',
                  seed: int = 0) -> None:
 
+        self.sudoku_difficulty: Literal['random','easy','medium','hard']  = sudoku_difficulty
         self._max_iter: int = max_iter
         self._iter: int = 0
         self.grid: np.ndarray = np.zeros([grid_size, grid_size], dtype=np.int8)
@@ -161,8 +164,15 @@ class Sudoku:
 
     def remove_numbers(self, count: int = 0, random: bool = False) -> None:
         if random == True:
-            count = np.random.randint(
-                2*self.grid_size, (self.grid_size - 1) ** 2 + 1 )
+            match self.sudoku_difficulty:
+                case 'random':
+                    count = np.random.randint( 2*self.grid_size, (self.grid_size - 1) ** 2 + 1 )
+                case 'easy': 
+                    count = np.random.randint( 2*self.grid_size, 2*2*self.grid_size + 1) 
+                case 'medium': 
+                    count = np.random.randint( 2*2*self.grid_size, 3*2*self.grid_size + 1 )
+                case 'hard': 
+                    count = np.random.randint( 3*2*self.grid_size, (self.grid_size - 1) ** 2 + 1 )
 
         if count <= 0 or count >= self.grid_size ** 2:
             return
@@ -199,13 +209,44 @@ class Sudoku:
                     return False
         return True
 
+    # def is_valid(self) -> bool:
+    #     # For single sudoku check this is enough, but not effective approach in general
+    #     for row in range(self.grid_size):
+    #         for col in range(self.grid_size):
+    #             if self.is_valid_placement(row=row, col=col, number=self.grid[row, col]) == False:
+    #                 return False
+    #     return True
+    
     def is_valid(self) -> bool:
-        # For single sudoku check this is enough, but not effective approach in general
+        if (self.grid == 0).any():
+                return False
+
+        # 1. Check Rows: Each row must have unique non-zero digits
         for row in range(self.grid_size):
-            for col in range(self.grid_size):
-                if self.is_valid_placement(row=row, col=col, number=self.grid[row, col]) == False:
+            if not self._is_unit_valid(self.grid[row, :]):
+                return False
+
+        # 2. Check Columns: Each column must have unique non-zero digits
+        for col in range(self.grid_size):
+            if not self._is_unit_valid(self.grid[:, col]):
+                return False
+
+        # 3. Check Subgrids (Blocks): 
+        # Assuming grid_size is 9 and box_size is 3
+        box_size = int(self.grid_size**0.5)
+        for r in range(0, self.grid_size, box_size):
+            for c in range(0, self.grid_size, box_size):
+                block = self.grid[r:r+box_size, c:c+box_size].flatten()
+                if not self._is_unit_valid(block):
                     return False
+
         return True
+
+    def _is_unit_valid(self, unit: np.ndarray) -> bool:
+        """Helper to check if a 1D array has duplicate numbers (excluding 0)."""
+        nums = unit[unit != 0]  # Filter out empty cells
+        return len(nums) == len(np.unique(nums))
+
 
     def display(self, figsize: tuple[int, int] = (5, 5), fontsize: int = 12):
         fig, ax = plt.subplots(figsize=figsize)

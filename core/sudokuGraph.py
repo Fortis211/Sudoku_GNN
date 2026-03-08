@@ -7,6 +7,7 @@ from matplotlib.lines import Line2D
 import torch
 from torch_geometric.data import Data as pygData # type: ignore
 from torch_geometric.utils import from_networkx # type: ignore
+from typing import Literal
 
 from .sudoku import Sudoku
 
@@ -17,12 +18,14 @@ class SudokuGraph(Sudoku):
                  box_size: int = 3,
                  set_seed: bool = False,
                  max_iter: int = 1000,
+                 sudoku_difficulty: Literal['random','easy','medium','hard'] = 'random',
                  seed: int = 0) -> None:
         super().__init__(grid_size=grid_size,
                          distinct_values=distinct_values,
                          box_size=box_size,
                          set_seed=set_seed,
                          max_iter=max_iter,
+                         sudoku_difficulty=sudoku_difficulty,
                          seed=seed)
         self.graph: nx.Graph = nx.Graph()
 
@@ -61,6 +64,16 @@ class SudokuGraph(Sudoku):
                             'box': int(is_same_box)
                         }
                         self.graph.add_edge(node1, node2, **edge_attrs)
+
+    def get_pyg_representation(self, empty_count: int = 0) -> pygData:
+        self.generate()
+        solution = torch.tensor(self.grid.flatten(), dtype=torch.long)
+        self.remove_numbers(count=empty_count)
+        self.translate_to_graph()
+        pyg_graph: pygData = from_networkx(
+                self.graph, group_node_attrs='all', group_edge_attrs='all')
+        pyg_graph.y = solution
+        return pyg_graph
 
     def generate_pyg_data_batch(self, base: int = 2, exponent: int = 16) -> list[pygData]:
         batch = super().generate_batch(base, exponent)
@@ -117,7 +130,7 @@ class SudokuGraph(Sudoku):
 
             # We are initializing class with default attributes here 
             futures = [
-                executor.submit(_worker_task, self.__class__, base, worker_exponent) 
+                executor.submit(_worker_task, self.__class__, base, worker_exponent, self) 
                 for _ in range(num_workers)
             ]
             
@@ -201,11 +214,12 @@ class SudokuGraph(Sudoku):
 
         plt.show()
 
-def _worker_task(cls_type: Type, base: int, worker_exponent: int) -> List[pygData]:
+def _worker_task(cls_type: Type, base: int, worker_exponent: int, sudoku: SudokuGraph) -> List[pygData]:
     """
     Independent worker task. 
     Instantiates a new SudokuGraph object to ensure thread/process safety.
     """
     instance = cls_type()
+    instance.sudoku_difficulty = sudoku.sudoku_difficulty
     # Each worker generates base^(exponent - num_workers_exponent)
     return instance.generate_pyg_data_batch(base, worker_exponent)

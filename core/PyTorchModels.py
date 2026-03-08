@@ -202,16 +202,3 @@ def train_sudoku(model: SudokuGNN | EdgeUpdateSudokuGNN,
                   f'Val Loss={epoch_val_loss:.4f}, Val Acc={epoch_val_acc:.4f}')
 
     return history    
-
-@torch.no_grad()
-def test_model(model: SudokuGNN | EdgeUpdateSudokuGNN, device: torch.device):
-    sudoku: SudokuGraph = SudokuGraph()
-    dataset: list[pygData] = sudoku.generate_pyg_data_batch(base=2, exponent=4)
-    loader: DataLoader = DataLoader(dataset, batch_size=1, shuffle=False)
-    for line in loader:
-        line.to(device)
-        out = model(line)
-        display_gnn_results( input_grid=line.x.reshape(9,9),
-                             gnn_output=(torch.argmax(out, dim=1).reshape(9,9) + 1),
-                             solved_grid=line.y.reshape(9,9) )
-        break

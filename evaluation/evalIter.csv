@@ -1,0 +1,5 @@
+,Model,Difficulty,Accuracy [%],Perfectly Solved [%]
+0,Iterative EdgeUpdateSudokuGNN,Random,99.67941078323878,99.4873046875
+1,Iterative EdgeUpdateSudokuGNN,Easy,100.0,100.0
+2,Iterative EdgeUpdateSudokuGNN,Medium,99.5722477375873,99.1455078125
+3,Iterative EdgeUpdateSudokuGNN,Hard,99.44816288709264,99.0478515625

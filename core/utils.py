@@ -3,6 +3,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import torch
 import os
+from .sudoku import Sudoku
 
 class TrainHistory:
     def __init__(self) -> None:
@@ -85,6 +86,9 @@ def display_gnn_results(input_grid, gnn_output, solved_grid, figsize=(8, 8), fon
     ax.set_ylim(0, grid_size)
     ax.set_aspect('equal')
 
+    sudoku = Sudoku()
+    sudoku.grid = gnn_output.cpu().numpy().reshape(9,9)
+    valid_solution = sudoku.is_valid()
     # Draw the grid lines (Thick for boxes, thin for cells)
     for i in range(grid_size + 1):
         lw = 3 if i % grid_box_size == 0 else 0.5
@@ -104,9 +108,13 @@ def display_gnn_results(input_grid, gnn_output, solved_grid, figsize=(8, 8), fon
 
             # Coloring and text
             if orig != 0:
-                # Clue: Blue
+                # Correct Clue: Blue
                 ax.text(x_pos, y_pos, str(orig), color='blue', 
-                        ha='center', va='center', fontsize=fontsize+2, fontweight='bold')
+                            ha='center', va='center', fontsize=fontsize+2, fontweight='bold')
+                # Wrong clue returned, color cell   
+                if orig != pred:
+                    ax.add_patch(plt.Rectangle((j, grid_size - 1 - i), 1, 1, color='gray', alpha=0.3)) # type: ignore
+
             else:
                 # Empty cell in input: check if model was right
                 if pred == truth:
@@ -114,6 +122,10 @@ def display_gnn_results(input_grid, gnn_output, solved_grid, figsize=(8, 8), fon
                     ax.add_patch(plt.Rectangle((j, grid_size - 1 - i), 1, 1, color='lightgreen', alpha=0.3)) # type: ignore
                     ax.text(x_pos, y_pos, str(pred), color='green',
                             ha='center', va='center', fontsize=fontsize, fontweight='bold')
+                elif valid_solution == True:
+                    ax.text(x_pos, y_pos, str(pred), color='orange',
+                            ha='center', va='center', fontsize=fontsize, fontweight='bold')
+                    ax.add_patch(plt.Rectangle((j, grid_size - 1 - i), 1, 1, color='lightgreen', alpha=0.3)) # type: ignore
                 else:
                     # Red
                     ax.add_patch(plt.Rectangle((j, grid_size - 1 - i), 1, 1, color='salmon', alpha=0.3)) # type: ignore
@@ -141,9 +153,13 @@ def load_model(path: str):
     if not os.path.exists(path):
         raise FileNotFoundError(f"No model found at {path}")
     
-    model = torch.load(path)
+    model = torch.load(path, weights_only=False)
     model.eval() 
     return model
 
-##TODO 
-#Iterative approach function
+def load_model_weights(path: str, model_class, hidden_dim=128):
+    model = model_class(hidden_dim=hidden_dim) # Reconstruct the architecture
+    state_dict = torch.load(path, map_location='cpu', weights_only=True)
+    model.load_state_dict(state_dict)
+    model.eval()
+    return model    
